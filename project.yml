@@ -1,0 +1,66 @@
+name: SuperMover
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+packages:
+  SuperMoverCore:
+    path: .
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.11.0
+targets:
+  SuperMover:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    dependencies:
+      - package: SuperMoverCore
+      - package: Sparkle
+    info:
+      path: Support/Info.plist
+      properties:
+        CFBundleDisplayName: Super Mover
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.utilities
+        LSMinimumSystemVersion: "14.0"
+        # Updates: Sparkle reads the feed attached to the latest GitHub release. The feed
+        # and each download must be signed with the key matching SUPublicEDKey.
+        SUFeedURL: https://github.com/ajt/super-mover/releases/latest/download/appcast.xml
+        SUPublicEDKey: 83oF10DGal6cFTvZ8MnNJU4kPxTkJQmbD6xODhyxsgw=
+        SUEnableAutomaticChecks: true
+        SURequireSignedFeed: true
+        SUVerifyUpdateBeforeExtraction: true
+    settings:
+      base:
+        PRODUCT_NAME: Super Mover
+        PRODUCT_BUNDLE_IDENTIFIER: com.supermover.app
+        # scripts/release.sh rewrites these two lines; keep each on one line.
+        MARKETING_VERSION: 0.1.1
+        CURRENT_PROJECT_VERSION: 2
+        SWIFT_VERSION: "6.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Not sandboxed: the app must move files between arbitrary folders.
+        ENABLE_APP_SANDBOX: NO
+        CODE_SIGN_STYLE: Manual
+      configs:
+        # Local builds are ad-hoc signed so no certificate is needed to work on the app.
+        Debug:
+          CODE_SIGN_IDENTITY: "-"
+          DEVELOPMENT_TEAM: ""
+          ENABLE_HARDENED_RUNTIME: NO
+        # Release builds are what scripts/release.sh signs for notarization.
+        Release:
+          CODE_SIGN_IDENTITY: Developer ID Application
+          DEVELOPMENT_TEAM: Z3K753BHJN
+          ENABLE_HARDENED_RUNTIME: YES
+          OTHER_CODE_SIGN_FLAGS: --timestamp
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+          # Strip symbols so the shipped binary carries no build-machine paths.
+          DEPLOYMENT_POSTPROCESSING: YES
+          STRIP_INSTALLED_PRODUCT: YES
+          STRIP_STYLE: all
+          STRIP_SWIFT_SYMBOLS: YES
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
