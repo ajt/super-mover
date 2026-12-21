@@ -179,8 +179,14 @@ echo "==> Writing the update feed"
 feed="$work/feed"
 mkdir -p "$feed"
 cp "$dmg" "$feed/"
-appcast="$output/appcast.xml"
-"$derived/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" \
+sparkle_bin="$derived/SourcePackages/artifacts/sparkle/Sparkle/bin"
+# Installed copies only accept updates signed with the key built into them.
+[[ "$("$sparkle_bin/generate_keys" -p 2>/dev/null | tail -1)" == "$(setting SUPublicEDKey)" ]] \
+  || fail "the Sparkle key in the keychain does not match SUPublicEDKey in project.yml"
+# Written from scratch each time: the generator keeps entries from an existing feed,
+# and an old signed entry would hide a new one that failed to sign.
+appcast="$work/appcast.xml"
+"$sparkle_bin/generate_appcast" \
   --download-url-prefix "$REPO_URL/releases/download/$tag/" \
   --link "$REPO_URL" \
   -o "$appcast" "$feed"
@@ -189,6 +195,11 @@ grep -q 'sparkle:edSignature=' "$appcast" && grep -q 'sparkle-signatures' "$appc
   || fail "the update feed or its download is not signed; is the Sparkle key in the keychain?"
 grep -q "<sparkle:version>$build</sparkle:version>" "$appcast" \
   || fail "the update feed does not describe build $build"
+grep -q "url=\"$REPO_URL/releases/download/$tag/SuperMover-$version.dmg\"" "$appcast" \
+  || fail "the update feed does not point at this release's download"
+[[ "$(grep -c '<item>' "$appcast")" == 1 ]] || fail "the update feed should describe exactly one version"
+/bin/mv -f "$appcast" "$output/appcast.xml"
+appcast="$output/appcast.xml"
 
 # --- Publish ---------------------------------------------------------------------
 
@@ -204,7 +215,12 @@ if [[ -n "$(git status --porcelain project.yml)" ]]; then
 fi
 git tag -a "$tag" -m "$APP_NAME $version"
 # Both refs or neither, so a rejected push cannot leave a tag without its commit.
-git push --quiet --atomic origin main "$tag"
+git push --quiet --atomic origin main "$tag" || {
+  echo "error: the push failed; the release commit and tag $tag exist only locally. Finish with:" >&2
+  echo "  git push --atomic origin main $tag" >&2
+  echo "  gh release create $tag '$dmg' '$appcast' --title '$APP_NAME $version' --generate-notes" >&2
+  exit 1
+}
 gh release create "$tag" "$dmg" "$appcast" --title "$APP_NAME $version" --generate-notes || {
   echo "error: $tag is pushed but the GitHub release was not created. Finish it with:" >&2
   echo "  gh release create $tag '$dmg' '$appcast' --title '$APP_NAME $version' --generate-notes" >&2

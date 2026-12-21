@@ -19,6 +19,8 @@ The app is signed with a Developer ID and notarized by Apple. It needs macOS 14 
 
 Super Mover checks this repository's releases about once a day and offers to install any newer version. Choose **Check for Updates…** from the Super Mover menu or the menu bar icon to check straight away, or turn the daily check off in Settings.
 
+Versions before 0.2.0 don't update themselves; install 0.2.0 or later by hand once.
+
 Updates are handled by [Sparkle](https://sparkle-project.org). The update feed and each download are verified against a signing key built into the app before anything is installed.
 
 ## Build from source
